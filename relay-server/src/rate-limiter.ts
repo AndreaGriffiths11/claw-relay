@@ -7,45 +7,48 @@ const CLEANUP_INTERVAL_MS = 60_000;
 const BUCKET_EXPIRY_MS = 300_000;
 
 interface Bucket {
-  count: number;
-  lastReset: number;
-  lastAccess: number;
+	count: number;
+	lastReset: number;
+	lastAccess: number;
 }
 
 export class RateLimiter {
-  private readonly buckets = new Map<string, Bucket>();
-  private readonly cleanupInterval: ReturnType<typeof setInterval>;
+	private readonly buckets = new Map<string, Bucket>();
+	private readonly cleanupInterval: ReturnType<typeof setInterval>;
 
-  constructor() {
-    this.cleanupInterval = setInterval(() => this.evictStale(), CLEANUP_INTERVAL_MS);
-  }
+	constructor() {
+		this.cleanupInterval = setInterval(
+			() => this.evictStale(),
+			CLEANUP_INTERVAL_MS,
+		);
+	}
 
-  /** Returns true if the action is allowed, false if rate-limited. */
-  check(agentId: string, limit: number): boolean {
-    const now = Date.now();
-    let bucket = this.buckets.get(agentId);
+	/** Returns true if the action is allowed, false if rate-limited. */
+	check(agentId: string, limit: number): boolean {
+		const now = Date.now();
+		let bucket = this.buckets.get(agentId);
 
-    if (!bucket || now - bucket.lastReset >= RATE_WINDOW_MS) {
-      bucket = { count: 0, lastReset: now, lastAccess: now };
-      this.buckets.set(agentId, bucket);
-    }
+		if (!bucket || now - bucket.lastReset >= RATE_WINDOW_MS) {
+			bucket = { count: 0, lastReset: now, lastAccess: now };
+			this.buckets.set(agentId, bucket);
+		}
 
-    bucket.lastAccess = now;
-    if (bucket.count >= limit) return false;
-    bucket.count++;
-    return true;
-  }
+		bucket.lastAccess = now;
+		if (bucket.count >= limit) return false;
+		bucket.count++;
+		return true;
+	}
 
-  private evictStale(): void {
-    const now = Date.now();
-    for (const [key, bucket] of this.buckets) {
-      if (now - bucket.lastAccess > BUCKET_EXPIRY_MS) {
-        this.buckets.delete(key);
-      }
-    }
-  }
+	private evictStale(): void {
+		const now = Date.now();
+		for (const [key, bucket] of this.buckets) {
+			if (now - bucket.lastAccess > BUCKET_EXPIRY_MS) {
+				this.buckets.delete(key);
+			}
+		}
+	}
 
-  destroy(): void {
-    clearInterval(this.cleanupInterval);
-  }
+	destroy(): void {
+		clearInterval(this.cleanupInterval);
+	}
 }
